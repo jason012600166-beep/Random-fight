@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Fighting Game</title>
+
+  <style>
+    body {
+      margin: 0;
+      background: #15152b;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+
+    h1 {
+      color: #ffd166;
+    }
+
+    canvas {
+      width: 95%;
+      max-width: 900px;
+      background: #28284b;
+      border: 3px solid white;
+      border-radius: 10px;
+    }
+
+    .controls {
+      line-height: 1.8;
+      margin: 12px;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #restart {
+      background: #ffd166;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🥊 MINI FIGHTING GAME</h1>
+
+  <canvas id="game" width="900" height="500"></canvas>
+
+  <div class="controls">
+    <b>PLAYER 1 (BLUE)</b><br>
+    A / D = Move | F = Punch | G = Kick | S = Block
+    <br><br>
+    <b>PLAYER 2 (RED)</b><br>
+    ← / → = Move | K = Punch | L = Kick | ↓ = Block
+    <br>
+    <button id="restart">🔄 Restart Fight</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const keys = {};
+
+    let gameOver = false;
+    let winner = "";
+
+    function makeFighter(x, color, controls, facing) {
+      return {
+        x: x,
+        y: 320,
+        color: color,
+        health: 100,
+        facing: facing,
+        speed: 6,
+        controls: controls,
+        blocking: true,
+        attack: "",
+        attackTimer: 0,
+        cooldown: 0,
+        hitDone: false
+      };
+    }
+
+    let p1, p2;
+
+    function resetGame() {
+      p1 = makeFighter(180, "#45b7ff", {
+        left: "a",
+        right: "d",
+        punch: "f",
+        kick: "g",
+        block: "s"
+      }, 1);
+
+      p2 = makeFighter(680, "#ff5353", {
+        left: "ArrowLeft",
+        right: "ArrowRight",
+        punch: "l",
+        kick: "p",
+        block: "ArrowDown"
+      }, -1);
+
+      gameOver = false;
+      winner = "";
+    }
+
+    document.addEventListener("keydown", function(e) {
+      keys[e.key] = true;
+
+      if (["ArrowLeft", "ArrowRight", "ArrowDown", " "].includes(e.key)) {
+        e.preventDefault();
+      }
+
+      if (!e.repeat) {
+        if (e.key.toLowerCase() === p1.controls.punch) {
+          startAttack(p1, "punch");
+        }
+
+        if (e.key.toLowerCase() === p1.controls.kick) {
+          startAttack(p1, "kick");
+        }
+
+        if (e.key.toLowerCase() === p2.controls.punch) {
+          startAttack(p2, "punch");
+        }
+
+        if (e.key.toLowerCase() === p2.controls.kick) {
+          startAttack(p2, "kick");
+        }
+      }
+    });
+
+    document.addEventListener("keyup", function(e) {
+      keys[e.key] = false;
+    });
+
+    function startAttack(fighter, type) {
+      if (gameOver || fighter.cooldown > 0) return;
+
+      fighter.attack = type;
+      fighter.attackTimer = 15;
+      fighter.cooldown = 2;
+      fighter.hitDone = fals;
+    }
+
+    function updateFighter(f, opponent) {
+      if (f.cooldown > 0) f.cooldown--;
+      if (f.attackTimer > 0) f.attackTimer--;
+
+      if (f.attackTimer === 0) {
+        f.attack = "";
+      }
+
+      f.blocking = !!keys[f.controls.block];
+
+      if (!f.blocking && !f.attack && !gameOver) {
+        if (keys[f.controls.left]) f.x -= f.speed;
+        if (keys[f.controls.right]) f.x += f.speed;
+      }
+
+      f.x = Math.max(25, Math.min(875, f.x));
+
+      f.facing = f.x < opponent.x ? 1 : -1;
+
+      if (
+        f.attack &&
+        f.attackTimer > 5 &&
+        !f.hitDone
+      ) {
+        const distance = Math.abs(f.x - opponent.x);
+        const reach = f.attack === "punch" ? 85 : 105;
+
+        if (distance < reach) {
+          const damage = f.attack === "punch" ? 8 : 13;
+
+          opponent.health -= opponent.blocking
+            ? Math.ceil(damage / 4)
+            : damage;
+
+          opponent.health = Math.max(0, opponent.health);
+          f.hitDone = true;
+
+          if (opponent.health <= 0) {
+            gameOver = true;
+            winner = f.color === "#45b7ff"
+              ? "PLAYER 1 WINS!"
+              : "PLAYER 2 WINS!";
+          }
+        }
+      }
+    }
+
+    function drawFighter(f) {
+      const x = f.x;
+      const y = f.y;
+
+      // Body
+      ctx.fillStyle = f.color;
+      ctx.fillRect(x - 22, y - 95, 44, 65);
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(x, y - 112, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = "white";
+      ctx.fillRect(x + f.facing * 5, y - 118, 5, 5);
+
+      // Legs
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 30);
+      ctx.lineTo(x - 18, y);
+      ctx.moveTo(x + 10, y - 30);
+      ctx.lineTo(x + 18, y);
+      ctx.stroke();
+
+      // Arms
+      ctx.strokeStyle = f.blocking ? "#ffd166" : f.color;
+      ctx.lineWidth = 20;
+
+      ctx.beginPath();
+
+      if (f.attack === "punch" && f.attackTimer > 0) {
+        ctx.moveTo(x, y - 78);
+        ctx.lineTo(x + f.facing * 58, y - 75);
+      } else if (f.attack === "kick" && f.attackTimer > 0) {
+        ctx.moveTo(x, y - 50);
+        ctx.lineTo(x + f.facing * 60, y - 40);
+      } else {
+        ctx.moveTo(x, y - 78);
+        ctx.lineTo(x + f.facing * 32, y - 55);
+      }
+
+      ctx.moveTo(x, y - 78);
+      ctx.lineTo(x - f.facing * 25, y - 55);
+      ctx.stroke();
+
+      if (f.blocking) {
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "bold 15px Arial";
+        ctx.fillText("BLOCK!", x - 30, y - 135);
+      }
+    }
+
+    function drawHealthBar(x, y, health, color, label) {
+      ctx.fillStyle = "#555";
+      ctx.fillRect(x, y, 300, 25);
+
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 300 * health / 100, 25);
+
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, 350, 25);
+
+      ctx.fillStyle = "white";
+      ctx.font = "bold 16px Arial";
+      ctx.fillText(label + ": " + health + "%", x, y - 8);
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Sky
+      ctx.fillStyle = "#28284b";
+      ctx.fillRect(0, 0, 900, 450);
+
+      // Background buildings
+      ctx.fillStyle = "#38385d";
+      for (let i = 0; i < 900; i += 100) {
+        ctx.fillRect(i, 180, 60, 140);
+      }
+
+      // Ground
+      ctx.fillStyle = "#555577";
+      ctx.fillRect(0, 370, 900, 80);
+
+      ctx.strokeStyle = "#777799";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 370);
+      ctx.lineTo(900, 370);
+      ctx.stroke();
+
+      drawHealthBar(30, 40, p1.health, "#45b7ff", "PLAYER 1");
+      drawHealthBar(570, 40, p2.health, "#ff5353", "PLAYER 2");
+
+      drawFighter(p1);
+      drawFighter(p2);
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, 900, 450);
+
+        ctx.fillStyle = "#ffd166";
+        ctx.textAlign = "center";
+        ctx.font = "bold 42px Arial";
+        ctx.fillText(winner, 450, 205);
+
+        ctx.font = "22px Arial";
+        ctx.fillStyle = "white";
+        ctx.fillText("Click Restart Fight to play again!", 450, 250);
+        ctx.textAlign = "left";
+      }
+    }
+
+    function gameLoop() {
+      if (!gameOver) {
+        updateFighter(p1, p2);
+        updateFighter(p2, p1);
+      }
+
+      drawScene();
+      requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById("restart").addEventListener(
+      "click",
+      resetGame
+    );
+
+    resetGame();
+    gameLoop();
+  </script>
+</body>
+</html>
